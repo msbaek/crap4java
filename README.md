@@ -14,14 +14,22 @@ On each run it deletes stale coverage artifacts, runs coverage, then analyzes th
 
 ## Coverage Pipeline
 
-For each invocation:
+For each module (nearest ancestor with `pom.xml` or a Gradle build file):
 
-1. Delete stale coverage artifacts:
-   - `target/site/jacoco/`
-   - `target/jacoco.exec`
-2. Run `mvn -q org.jacoco:jacoco-maven-plugin:0.8.12:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.12:report`
-3. Read `target/site/jacoco/jacoco.xml`
+1. Delete stale coverage artifacts
+2. Run tests with JaCoCo
+3. Read the JaCoCo XML report
 4. Analyze selected Java files
+
+| | Maven (`pom.xml`) | Gradle (`build.gradle[.kts]` / `settings.gradle[.kts]`, no `pom.xml`) |
+|---|---|---|
+| Stale artifacts | `target/site/jacoco/`, `target/jacoco.exec` | `build/reports/jacoco/`, `build/jacoco/` |
+| Command | `mvn -q org.jacoco:jacoco-maven-plugin:0.8.12:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.12:report` | `<gradlew or gradle> -q --init-script <temp> test jacocoTestReport` |
+| JaCoCo XML | `target/site/jacoco/jacoco.xml` | `build/reports/jacoco/test/jacocoTestReport.xml` |
+
+For Gradle, `gradlew` is searched upward from the module root (falls back to `gradle` on `PATH`).
+The temporary init script applies the `jacoco` plugin to every Java project and enables the XML report,
+so the analyzed project's build files need no JaCoCo configuration.
 
 ## Build and Test
 

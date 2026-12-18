@@ -15,17 +15,20 @@ final class CoverageRunner {
     }
 
     void generateCoverage(Path projectRoot) throws Exception {
-        deleteIfExists(projectRoot.resolve("target/site/jacoco"));
-        deleteIfExists(projectRoot.resolve("target/jacoco.exec"));
+        BuildTool buildTool = BuildTool.detect(projectRoot);
+        for (Path stale : buildTool.staleCoverage(projectRoot)) {
+            deleteIfExists(stale);
+        }
 
-        int exit = executor.run(List.of(
-                "mvn", "-q",
-                "org.jacoco:jacoco-maven-plugin:0.8.12:prepare-agent",
-                "test",
-                "org.jacoco:jacoco-maven-plugin:0.8.12:report"
-        ), projectRoot);
-        if (exit != 0) {
-            throw new IllegalStateException("Coverage command failed with exit " + exit);
+        Path initScript = Files.createTempFile("crap4java-jacoco", ".gradle");
+        try {
+            Files.writeString(initScript, BuildTool.GRADLE_JACOCO_INIT_SCRIPT);
+            int exit = executor.run(buildTool.coverageCommand(projectRoot, initScript), projectRoot);
+            if (exit != 0) {
+                throw new IllegalStateException("Coverage command failed with exit " + exit);
+            }
+        } finally {
+            Files.deleteIfExists(initScript);
         }
     }
 

@@ -7,7 +7,7 @@
 It shall:
 
 - locate Java source files to analyze
-- generate JaCoCo coverage for the owning Maven module of each analyzed file set
+- generate JaCoCo coverage for the owning Maven or Gradle module of each analyzed file set
 - parse Java methods and estimate cyclomatic complexity
 - combine complexity and coverage into CRAP scores
 - print a tabular report sorted by worst score first
@@ -28,7 +28,7 @@ This specification defines:
 
 This specification does not define:
 
-- non-Maven execution
+- build tools other than Maven and Gradle
 - support for non-Java source files
 - a machine-readable report format
 - configurable thresholds through the CLI
@@ -39,7 +39,10 @@ This specification does not define:
   The working root from which `crap4java` is invoked.
 
 - `module root`
-  The nearest ancestor directory of an analyzed file that contains `pom.xml`. If none exists below the project root, the project root is the module root.
+  The nearest ancestor directory of an analyzed file that contains a build file (`pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, or `settings.gradle.kts`). If none exists below the project root, the project root is the module root.
+
+- `build tool`
+  Gradle when the module root contains a Gradle build file and no `pom.xml`; Maven otherwise.
 
 - `method metric`
   A single report row consisting of method identity, cyclomatic complexity, coverage, and CRAP score.
@@ -119,10 +122,10 @@ The tool shall group selected files by module root before coverage generation.
 
 The tool shall determine the module root for a file by walking upward from the file's directory until:
 
-- a `pom.xml` file is found, or
+- a build file (`pom.xml` or a Gradle build/settings file) is found, or
 - the walk leaves the project root
 
-If no nearer `pom.xml` is found, the project root shall be used as the module root.
+If no nearer build file is found, the project root shall be used as the module root.
 
 Coverage generation and JaCoCo XML lookup shall occur once per module group.
 
@@ -131,7 +134,7 @@ Coverage generation and JaCoCo XML lookup shall occur once per module group.
 For each module group, the tool shall:
 
 1. delete stale coverage artifacts
-2. run Maven tests with JaCoCo report generation
+2. run the module's tests with JaCoCo report generation using its build tool
 3. read the resulting JaCoCo XML report
 4. analyze the selected Java files in that module
 
@@ -139,14 +142,22 @@ For each module group, the tool shall:
 
 Before coverage generation, the tool shall delete stale module-local coverage artifacts, including:
 
-- `target/site/jacoco/`
-- `target/jacoco.exec`
+- Maven: `target/site/jacoco/`, `target/jacoco.exec`
+- Gradle: `build/reports/jacoco/`, `build/jacoco/`
 
 ### 7.2 Maven Coverage Command
 
-Coverage generation shall invoke Maven against the module root and generate JaCoCo XML for that module.
+Coverage generation shall invoke Maven against the module root and generate JaCoCo XML for that module at `target/site/jacoco/jacoco.xml`.
 
-### 7.3 Missing Coverage XML
+### 7.3 Gradle Coverage Command
+
+Coverage generation shall invoke Gradle against the module root with `test jacocoTestReport`.
+
+- The executable shall be the nearest `gradlew` found by walking upward from the module root; otherwise `gradle` on `PATH`.
+- The tool shall pass a temporary init script (`--init-script`) that applies the `jacoco` plugin to every project with the `java` plugin and enables the XML report, so the analyzed build files need no change.
+- The JaCoCo XML shall be read from `build/reports/jacoco/test/jacocoTestReport.xml`.
+
+### 7.4 Missing Coverage XML
 
 If the expected JaCoCo XML file does not exist after coverage generation:
 
@@ -263,11 +274,11 @@ Warnings about missing JaCoCo XML shall not by themselves fail the run.
 The current implementation is not required to support:
 
 - configurable thresholds via CLI
-- non-Maven builds
+- build tools other than Maven and Gradle
 - directory recursion outside `src/` discovery rules
 - mutation analysis
 - machine-readable output formats
 
 ## 16. Conformance
 
-An implementation conforms to this specification if it satisfies the CLI, file selection, module grouping, coverage generation, method analysis, CRAP computation, reporting, and exit-code rules above for Java projects built with Maven.
+An implementation conforms to this specification if it satisfies the CLI, file selection, module grouping, coverage generation, method analysis, CRAP computation, reporting, and exit-code rules above for Java projects built with Maven or Gradle.

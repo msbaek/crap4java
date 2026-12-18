@@ -135,6 +135,51 @@ class CliApplicationTest {
     }
 
     @Test
+    void gradleModuleReadsJacocoTestReportFromBuildDirectory() throws Exception {
+        Path moduleRoot = tempDir.resolve("services/app");
+        Path sourceRoot = moduleRoot.resolve("src/main/java/demo");
+        Files.createDirectories(sourceRoot);
+        Files.writeString(moduleRoot.resolve("build.gradle.kts"), "plugins { java }");
+        Files.writeString(sourceRoot.resolve("Sample.java"), """
+                package demo;
+
+                class Sample {
+                    int alpha() {
+                        return 1;
+                    }
+                }
+                """);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        List<Path> directories = new ArrayList<>();
+        Path jacocoXml = moduleRoot.resolve("build/reports/jacoco/test/jacocoTestReport.xml");
+        CoverageRunner coverageRunner = new CoverageRunner((command, directory) -> {
+            directories.add(directory);
+            Files.createDirectories(jacocoXml.getParent());
+            Files.writeString(jacocoXml, """
+                    <report name="app">
+                      <package name="demo">
+                        <class name="demo/Sample" sourcefilename="Sample.java">
+                          <method name="alpha" desc="()I" line="4">
+                            <counter type="INSTRUCTION" missed="0" covered="1"/>
+                          </method>
+                        </class>
+                      </package>
+                    </report>
+                    """);
+            return 0;
+        });
+
+        int exit = new CliApplication(tempDir, new PrintStream(out), new PrintStream(err), coverageRunner)
+                .execute(new String[]{"services/app/src/main/java/demo/Sample.java"});
+
+        assertEquals(0, exit);
+        assertEquals(List.of(moduleRoot), directories);
+        assertTrue(out.toString().contains("100.0%"), out.toString());
+        assertFalse(err.toString().contains("Warning: JaCoCo XML not found"));
+    }
+
+    @Test
     void thresholdExceededUsesStrictlyGreaterThanEight() {
         assertFalse(CliApplication.thresholdExceeded(8.0));
         assertTrue(CliApplication.thresholdExceeded(8.1));
