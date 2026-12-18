@@ -52,8 +52,9 @@ class BuildToolTest {
     }
 
     @Test
-    void gradleCommandUsesNearestAncestorWrapper() throws Exception {
+    void gradleCommandUsesWrapperOfBuildRoot() throws Exception {
         Path module = Files.createDirectories(tempDir.resolve("app"));
+        Files.writeString(tempDir.resolve("settings.gradle"), "include 'app'");
         Files.writeString(module.resolve("build.gradle"), "");
         Files.writeString(tempDir.resolve("gradlew"), "#!/bin/sh");
         Path initScript = tempDir.resolve("init.gradle");
@@ -65,6 +66,15 @@ class BuildToolTest {
                 "--init-script", initScript.toString(),
                 "test", "jacocoTestReport"
         ), command);
+    }
+
+    @Test
+    void gradleCommandIgnoresWrapperAboveBuildRoot() throws Exception {
+        Path module = Files.createDirectories(tempDir.resolve("standalone"));
+        Files.writeString(module.resolve("build.gradle"), "");
+        Files.writeString(tempDir.resolve("gradlew"), "#!/bin/sh");
+
+        assertEquals("gradle", BuildTool.GRADLE.coverageCommand(module, tempDir.resolve("init.gradle")).get(0));
     }
 
     @Test
